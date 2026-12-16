@@ -2,6 +2,7 @@ const express = require("express");
 const doctorRepository = require("../repositories/doctorRepository");
 const slotRepository = require("../repositories/slotRepository");
 const slotService = require("../services/slotService");
+const { triggerOfferSafely } = require("./triggerOfferSafely");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 const { toInt } = require("../utils/validate");
@@ -65,7 +66,16 @@ router.post("/slots", demoAuth, requireRole("staff"), async (req, res, next) => 
 
 router.put("/slots/:id", demoAuth, requireRole("staff"), async (req, res, next) => {
   try {
-    res.json({ data: await slotService.updateSlot({ id: req.params.id, ...req.body }) });
+    const { slot, reopened } = await slotService.updateSlotWithOutcome({
+      startTime: req.body.startTime,
+      endTime: req.body.endTime,
+      status: req.body.status,
+      id: req.params.id,
+    });
+    if (reopened) {
+      await triggerOfferSafely(slot.id, "doctors.routes");
+    }
+    res.json({ data: slot });
   } catch (error) {
     next(error);
   }

@@ -87,6 +87,18 @@ async function updateSlot({ id, startTime, endTime, status }) {
   return rows[0] ? findDetailedById(rows[0].id) : null;
 }
 
+async function updateSlotInTransaction(client, { id, startTime, endTime, status }) {
+  await client.query(
+    `update slots
+     set
+       start_time = coalesce($2, start_time),
+       end_time = coalesce($3, end_time),
+       status = coalesce($4, status)
+     where id = $1`,
+    [id, startTime || null, endTime || null, status || null],
+  );
+}
+
 module.exports = {
   slotSelect,
   listAvailable,
@@ -97,4 +109,5 @@ module.exports = {
   findForUpdate,
   updateStatus,
   updateSlot,
+  updateSlotInTransaction,
 };

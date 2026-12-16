@@ -70,12 +70,10 @@ async function updateStatus(client, id, status) {
   await client.query("update appointments set status = $2 where id = $1", [id, status]);
 }
 
-async function countActiveBySlot(slotId) {
-  const rows = await query(
-    `select count(*)::int as count from appointments
-     where slot_id = $1 and status in ('booked', 'confirmed')`,
-    [slotId],
-  );
+async function countActiveBySlot(slotId, client = null) {
+  const sql = `select count(*)::int as count from appointments
+               where slot_id = $1 and status in ('booked', 'confirmed')`;
+  const rows = client ? (await client.query(sql, [slotId])).rows : await query(sql, [slotId]);
   return rows[0].count;
 }
 
@@ -85,6 +83,24 @@ async function confirmBooked(id) {
     [id],
   );
   return rows[0] || null;
+}
+
+async function hasOverlappingActiveAppointment(client, { patientId, slotId }) {
+  const result = await client.query(
+    `select exists (
+       select 1
+       from appointments a
+       join slots existing_slot on existing_slot.id = a.slot_id
+       join slots target_slot on target_slot.id = $2
+       where a.patient_id = $1
+         and a.status in ('booked', 'confirmed')
+         and existing_slot.date = target_slot.date
+         and existing_slot.start_time < target_slot.end_time
+         and existing_slot.end_time > target_slot.start_time
+     ) as "hasOverlap"`,
+    [patientId, slotId],
+  );
+  return Boolean(result.rows[0]?.hasOverlap);
 }
 
 module.exports = {
@@ -97,4 +113,5 @@ module.exports = {
   updateStatus,
   countActiveBySlot,
   confirmBooked,
+  hasOverlappingActiveAppointment,
 };

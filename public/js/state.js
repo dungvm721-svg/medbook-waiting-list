@@ -15,4 +15,13 @@ export const labels = {
   in_person: "Khám trực tiếp",
   online: "Tư vấn online",
   available: "Còn trống",
+  urgent: "Khẩn cấp",
+  high: "Ưu tiên cao",
+  normal: "Thông thường",
+  waiting: "Đang chờ",
+  fulfilled: "Đã nhận lịch",
+  pending: "Chờ phản hồi",
+  accepted: "Đã chấp nhận",
+  declined: "Đã từ chối",
+  expired: "Đã hết hạn",
 };

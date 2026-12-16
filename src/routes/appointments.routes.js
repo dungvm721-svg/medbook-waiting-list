@@ -1,5 +1,6 @@
 const express = require("express");
 const appointmentService = require("../services/appointmentService");
+const { triggerOfferSafely } = require("./triggerOfferSafely");
 const { demoAuth } = require("../middleware/demoAuth");
 const { requireRole } = require("../middleware/requireRole");
 
@@ -44,12 +45,12 @@ router.post("/appointments/:id/confirm", demoAuth, requireRole("staff"), async (
 
 router.post("/appointments/:id/cancel", demoAuth, async (req, res, next) => {
   try {
-    res.json({
-      data: await appointmentService.cancelAppointment({
-        appointmentId: req.params.id,
-        user: req.user,
-      }),
+    const cancelled = await appointmentService.cancelAppointment({
+      appointmentId: req.params.id,
+      user: req.user,
     });
+    await triggerOfferSafely(cancelled.slotId, "appointments.routes");
+    res.json({ data: cancelled });
   } catch (error) {
     next(error);
   }

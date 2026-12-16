@@ -54,6 +54,62 @@ async function migrate() {
       on appointments(slot_id)
       where status in ('booked', 'confirmed');
 
+    create table if not exists waiting_list_entries (
+      id serial primary key,
+      patient_id integer not null references patients(id),
+      specialization_id integer not null references specializations(id),
+      doctor_id integer references doctors(id),
+      priority varchar(20) not null default 'normal'
+        check (priority in ('urgent', 'high', 'normal')),
+      preferred_type varchar(20) not null default 'in_person'
+        check (preferred_type in ('in_person', 'online')),
+      status varchar(20) not null default 'waiting'
+        check (status in ('waiting', 'fulfilled', 'cancelled')),
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now()
+    );
+
+    create unique index if not exists one_active_waitlist_per_patient_spec
+      on waiting_list_entries(patient_id, specialization_id)
+      where status = 'waiting';
+
+    create index if not exists idx_waitlist_matching
+      on waiting_list_entries(specialization_id, status, created_at, id)
+      where status = 'waiting';
+
+    create table if not exists appointment_offers (
+      id serial primary key,
+      waitlist_entry_id integer not null references waiting_list_entries(id),
+      patient_id integer not null references patients(id),
+      slot_id integer not null references slots(id),
+      status varchar(20) not null default 'pending'
+        check (status in ('pending', 'accepted', 'declined', 'expired', 'cancelled')),
+      created_at timestamptz not null default now(),
+      expires_at timestamptz not null,
+      responded_at timestamptz
+    );
+
+    create unique index if not exists one_pending_offer_per_slot
+      on appointment_offers(slot_id)
+      where status = 'pending';
+
+    create index if not exists idx_offers_patient_status
+      on appointment_offers(patient_id, status, created_at desc);
+
+    create index if not exists idx_offers_slot_patient_status
+      on appointment_offers(slot_id, patient_id, status);
+
+    create index if not exists idx_offers_pending_expiry
+      on appointment_offers(expires_at)
+      where status = 'pending';
+
+    create index if not exists idx_appointments_patient_active
+      on appointments(patient_id)
+      where status in ('booked', 'confirmed');
+
+    create index if not exists idx_slots_doctor_date
+      on slots(doctor_id, date);
+
   `);
 }
 
