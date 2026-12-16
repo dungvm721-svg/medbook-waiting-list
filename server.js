@@ -6,6 +6,9 @@ const { seed } = require("./src/db/seed");
 const authRoutes = require("./src/routes/auth.routes");
 const doctorRoutes = require("./src/routes/doctors.routes");
 const appointmentRoutes = require("./src/routes/appointments.routes");
+const waitlistRoutes = require("./src/routes/waitlist.routes");
+const offerRoutes = require("./src/routes/offers.routes");
+const offerSweeper = require("./src/jobs/offerSweeper");
 
 const PORT = Number(process.env.PORT || 4300);
 
@@ -26,6 +29,8 @@ app.get("/health", async (req, res, next) => {
 app.use("/api", authRoutes);
 app.use("/api", doctorRoutes);
 app.use("/api", appointmentRoutes);
+app.use("/api", waitlistRoutes);
+app.use("/api", offerRoutes);
 
 app.use("/api", (req, res) => {
   res.status(404).json({ error: "Không tìm thấy API" });
@@ -38,7 +43,8 @@ app.get("*", (req, res) => {
 app.use((error, req, res, _next) => {
   const status = error.statusCode || 500;
   if (status >= 500) console.error(error);
-  res.status(status).json({ error: error.message || "Lỗi máy chủ" });
+  const message = status >= 500 ? "Lỗi máy chủ" : error.message || "Có lỗi xảy ra";
+  res.status(status).json({ error: message });
 });
 
 async function migrateAndSeed(options = {}) {
@@ -49,6 +55,9 @@ async function migrateAndSeed(options = {}) {
 async function start() {
   await waitForDatabase();
   await migrateAndSeed();
+  if (process.env.OFFER_SWEEPER_ENABLED !== "false") {
+    offerSweeper.start();
+  }
   app.listen(PORT, () => {
     console.log(`MedBook đang chạy tại http://localhost:${PORT}`);
   });
