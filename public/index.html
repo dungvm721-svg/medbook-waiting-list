@@ -188,6 +188,17 @@
             </section>
           </div>
 
+          <section id="myOffersSection" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Đề xuất khung giờ trống</h2>
+                <p>Khung giờ mới trống phù hợp với danh sách chờ của bạn.</p>
+              </div>
+              <button id="refreshMyOffers" class="btn btn--quiet" type="button">Tải lại</button>
+            </header>
+            <div id="myOffers" class="rail-wrap"></div>
+          </section>
+
           <section class="panel">
             <header class="panel-head">
               <div>
@@ -257,6 +268,56 @@
               <div id="manageSlots" class="rail-wrap"></div>
             </section>
           </div>
+
+          <section id="waitlistSection" class="panel">
+            <header class="panel-head">
+              <div>
+                <h2>Danh sách chờ (Waiting List)</h2>
+                <p>Thêm bệnh nhân vào danh sách chờ và theo dõi trạng thái điều phối tự động.</p>
+              </div>
+              <button id="refreshWaitlist" class="btn btn--quiet" type="button">Tải lại</button>
+            </header>
+
+            <form id="waitlistForm" class="newslot">
+              <div class="newslot-times">
+                <label class="field">
+                  <span class="field-label">Bệnh nhân</span>
+                  <select id="waitlistPatient"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Chuyên khoa</span>
+                  <select id="waitlistSpec"></select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Bác sĩ (tùy chọn)</span>
+                  <select id="waitlistDoctor"></select>
+                </label>
+              </div>
+              <div class="newslot-times">
+                <label class="field">
+                  <span class="field-label">Mức ưu tiên y tế</span>
+                  <select id="waitlistPriority">
+                    <option value="normal">Thông thường</option>
+                    <option value="high">Ưu tiên cao</option>
+                    <option value="urgent">Khẩn cấp</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">Hình thức khám</span>
+                  <select id="waitlistType">
+                    <option value="in_person">Khám trực tiếp</option>
+                    <option value="online">Tư vấn online</option>
+                  </select>
+                </label>
+                <div class="field">
+                  <span class="field-label" aria-hidden="true">&nbsp;</span>
+                  <button type="submit" class="btn btn--primary btn--block">Thêm vào danh sách chờ</button>
+                </div>
+              </div>
+            </form>
+
+            <div id="waitlistList" class="rail-wrap"></div>
+          </section>
         </section>
       </main>
     </div>

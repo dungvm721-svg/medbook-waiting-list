@@ -130,5 +130,95 @@ export async function createSlot(event) {
 export async function updateSlot(id, changes) {
   await api(`/api/slots/${id}`, { method: "PUT", body: JSON.stringify(changes) });
   toast(changes.status === "available" ? "Đã mở lại khung giờ" : "Đã chặn khung giờ");
-  await loadManageSlots();
+  await Promise.all([loadManageSlots(), loadWaitlist()]);
+}
+
+export function renderWaitlistDoctorOptions() {
+  const selectedSpecId = Number(el("waitlistSpec").value);
+  const matchingDoctors = state.doctors.filter(
+    (doctor) => !selectedSpecId || Number(doctor.specializationId) === selectedSpecId,
+  );
+  el("waitlistDoctor").innerHTML = [
+    '<option value="">Bất kỳ bác sĩ cùng chuyên khoa</option>',
+    ...matchingDoctors.map(
+      (doctor) =>
+        `<option value="${escapeHtml(doctor.id)}">${escapeHtml(doctor.name)} · Phòng ${escapeHtml(doctor.room)}</option>`,
+    ),
+  ].join("");
+}
+
+export function renderWaitlistFormOptions() {
+  const patients = state.users.filter((user) => user.role === "patient" && user.patientId);
+  el("waitlistPatient").innerHTML = patients
+    .map(
+      (user) =>
+        `<option value="${escapeHtml(user.patientId)}">${escapeHtml(user.name)} (${escapeHtml(user.email)})</option>`,
+    )
+    .join("");
+
+  el("waitlistSpec").innerHTML = state.specializations
+    .map((item) => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`)
+    .join("");
+
+  renderWaitlistDoctorOptions();
+}
+
+export async function loadWaitlist() {
+  if (!state.user || state.user.role !== "staff") return;
+
+  const entries = await api("/api/waiting-list");
+  const list = el("waitlistList");
+  list.innerHTML = entries.length
+    ? entries
+        .map((entry) => {
+          const doctorNote = entry.doctorName ? ` · ${escapeHtml(entry.doctorName)}` : " · Bất kỳ bác sĩ";
+          const offerNote = entry.pendingOfferId ? ` · Đang có đề xuất #${escapeHtml(entry.pendingOfferId)}` : "";
+          return `
+            <article class="doctor">
+              <div class="doctor-main">
+                <span class="doctor-name">${escapeHtml(entry.patientName)} (${escapeHtml(labels[entry.priority] || entry.priority)})</span>
+                <p class="doctor-meta">
+                  ${escapeHtml(entry.specializationName)}${doctorNote} · ${escapeHtml(labels[entry.preferredType] || entry.preferredType)}${offerNote}
+                </p>
+              </div>
+              <span class="rail-actions">
+                <span class="chip">${escapeHtml(labels[entry.status] || entry.status)}</span>
+                ${
+                  entry.status === "waiting"
+                    ? `<button class="btn btn--danger btn--sm" data-cancel-waitlist="${escapeHtml(entry.id)}">Hủy chờ</button>`
+                    : ""
+                }
+              </span>
+            </article>
+          `;
+        })
+        .join("")
+    : '<p class="empty">Chưa có bệnh nhân nào trong danh sách chờ.</p>';
+
+  onClick(list, "[data-cancel-waitlist]", (button) =>
+    cancelWaitlistEntry(Number(button.dataset.cancelWaitlist)),
+  );
+}
+
+export async function createWaitlistEntry(event) {
+  event.preventDefault();
+  const doctorVal = el("waitlistDoctor").value;
+  await api("/api/waiting-list", {
+    method: "POST",
+    body: JSON.stringify({
+      patientId: Number(el("waitlistPatient").value),
+      specializationId: Number(el("waitlistSpec").value),
+      doctorId: doctorVal ? Number(doctorVal) : null,
+      priority: el("waitlistPriority").value,
+      preferredType: el("waitlistType").value,
+    }),
+  });
+  toast("Đã thêm bệnh nhân vào danh sách chờ");
+  await loadWaitlist();
+}
+
+export async function cancelWaitlistEntry(id) {
+  await api(`/api/waiting-list/${id}/cancel`, { method: "POST", body: "{}" });
+  toast("Đã hủy mục trong danh sách chờ");
+  await loadWaitlist();
 }

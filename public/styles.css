@@ -974,6 +974,7 @@ select {
 }
 
 .rail-meta {
+  display: block;
   margin-top: 0.1rem;
   font-size: var(--text-xs);
   color: var(--muted);
@@ -985,6 +986,8 @@ select {
 .rail-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--gap-2);
   flex: none;
 }
@@ -1274,6 +1277,18 @@ select {
 
   .side-foot .btn {
     width: auto;
+  }
+
+  #myOffersSection .rail-card {
+    flex-wrap: wrap;
+  }
+
+  #myOffersSection .rail-main {
+    flex: 1 1 16rem;
+  }
+
+  #myOffersSection .rail-meta {
+    white-space: normal;
   }
 }
 

@@ -11,13 +11,18 @@ import {
 import {
   loadDoctors,
   loadMyAppointments,
+  loadMyOffers,
   loadSlots,
   loadSpecializations,
 } from "./views/patient.js";
 import {
   createSlot,
+  createWaitlistEntry,
   loadManageSlots,
+  loadWaitlist,
   renderSlotDoctorOptions,
+  renderWaitlistDoctorOptions,
+  renderWaitlistFormOptions,
   loadStaffAppointments,
 } from "./views/staff.js";
 
@@ -47,14 +52,34 @@ const NAV = {
   patient: [
     ["patientView", "Tổng quan"],
     ["doctorList", "Tìm bác sĩ"],
+    ["myOffersSection", "Đề xuất slot"],
     ["myAppointments", "Lịch của tôi"],
   ],
   staff: [
     ["staffView", "Tổng quan"],
     ["staffAppointments", "Lịch hẹn"],
     ["manageSlots", "Lịch làm việc"],
+    ["waitlistSection", "Danh sách chờ"],
   ],
 };
+
+let offerPollTimer = null;
+
+function stopOfferPolling() {
+  if (offerPollTimer) {
+    window.clearInterval(offerPollTimer);
+    offerPollTimer = null;
+  }
+}
+
+function startOfferPollingIfPatient() {
+  stopOfferPolling();
+  if (state.user && state.user.role === "patient") {
+    offerPollTimer = window.setInterval(() => {
+      loadMyOffers().catch(() => {});
+    }, 15000);
+  }
+}
 
 function renderNav() {
   const nav = el("nav");
@@ -88,21 +113,25 @@ function renderUserShell() {
 async function loadAll() {
   el("apiStatus").textContent = "Đang đồng bộ";
   if (state.user.role === "patient") {
-    await Promise.all([loadDoctors(), loadMyAppointments()]);
+    await Promise.all([loadDoctors(), loadMyOffers(), loadMyAppointments()]);
   } else {
-    await Promise.all([loadStaffAppointments(), loadManageSlots()]);
+    await Promise.all([loadStaffAppointments(), loadManageSlots(), loadWaitlist()]);
   }
   el("apiStatus").textContent = "Đã kết nối";
 }
 
 async function loadAfterLogin() {
   renderUserShell();
+  state.selectedDoctorId = null;
   if (state.user.role === "patient") {
+    el("slotHint").textContent = "Chọn một bác sĩ để xem lịch khám.";
     el("slotList").innerHTML = emptyState("Chọn một bác sĩ để xem khung giờ còn trống.");
   }
   await loadSpecializations();
   await loadDoctors();
   renderSlotDoctorOptions();
+  renderWaitlistFormOptions();
+  startOfferPollingIfPatient();
   await loadAll();
 }
 
@@ -120,7 +149,10 @@ function guard(handler) {
 function bindEvents() {
   el("quickAccount").addEventListener("change", fillLoginFromQuickAccount);
   el("loginForm").addEventListener("submit", guard((event) => login(event, loadAfterLogin)));
-  el("logoutBtn").addEventListener("click", showLogin);
+  el("logoutBtn").addEventListener("click", () => {
+    stopOfferPolling();
+    showLogin();
+  });
   el("themeToggle").addEventListener("click", toggleTheme);
 
   el("searchDoctorsBtn").addEventListener("click", guard(loadDoctors));
@@ -129,12 +161,16 @@ function bindEvents() {
     if (event.key === "Enter") guard(loadDoctors)(event);
   });
   el("slotDate").addEventListener("change", guard(() => loadSlots()));
+  el("refreshMyOffers").addEventListener("click", guard(loadMyOffers));
   el("refreshMyAppointments").addEventListener("click", guard(loadMyAppointments));
 
   el("staffDate").addEventListener("change", guard(loadAll));
   el("loadStaffAppointments").addEventListener("click", guard(loadStaffAppointments));
   el("refreshManageSlots").addEventListener("click", guard(loadManageSlots));
   el("slotForm").addEventListener("submit", guard(createSlot));
+  el("refreshWaitlist").addEventListener("click", guard(loadWaitlist));
+  el("waitlistSpec").addEventListener("change", renderWaitlistDoctorOptions);
+  el("waitlistForm").addEventListener("submit", guard(createWaitlistEntry));
 
   window.addEventListener("medbook:reload", guard(loadAll));
 }

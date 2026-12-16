@@ -149,3 +149,72 @@ export async function cancelAppointment(id) {
   toast("Đã hủy lịch hẹn");
   window.dispatchEvent(new CustomEvent("medbook:reload"));
 }
+
+function formatRemainingMinutes(expiresAt) {
+  const diffMs = new Date(expiresAt).getTime() - Date.now();
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return "Đã hết hạn";
+  const mins = Math.ceil(diffMs / 60000);
+  return `Còn khoảng ${mins} phút`;
+}
+
+function offerChip(status, isExpired) {
+  const effective = status === "pending" && isExpired ? "expired" : status;
+  const cls =
+    effective === "pending"
+      ? "chip--open"
+      : effective === "accepted"
+        ? "chip--done"
+        : "chip--off";
+  return `<span class="chip ${cls}">${escapeHtml(labels[effective] || effective)}</span>`;
+}
+
+export async function loadMyOffers() {
+  if (!state.user || state.user.role !== "patient") return;
+  const activeUserId = state.user.id;
+
+  const offers = await api("/api/my-offers");
+  if (!state.user || state.user.id !== activeUserId) return;
+  const list = el("myOffers");
+  renderRail(list, offers, {
+    emptyText: "Hiện chưa có đề xuất khung giờ trống nào dành cho bạn.",
+    row: (offer) => {
+      const actionable = offer.status === "pending" && !offer.isExpired;
+      const countdown = actionable ? ` · ${formatRemainingMinutes(offer.expiresAt)}` : "";
+      return {
+        state: actionable ? "is-open" : offer.status === "accepted" ? "is-done" : "is-off",
+        body: `
+          <span class="rail-main">
+            <span class="rail-title">${escapeHtml(offer.doctorName)}</span>
+            <span class="rail-meta">
+              ${escapeHtml(offer.specializationName)} · Phòng ${escapeHtml(offer.doctorRoom)} · ${escapeHtml(labels[offer.preferredType] || offer.preferredType)}${escapeHtml(countdown)}
+            </span>
+          </span>
+          <span class="rail-actions">
+            ${offerChip(offer.status, offer.isExpired)}
+            ${
+              actionable
+                ? `<button class="btn btn--primary btn--sm" data-accept-offer="${escapeHtml(offer.id)}">Chấp nhận</button>
+                   <button class="btn btn--danger btn--sm" data-decline-offer="${escapeHtml(offer.id)}">Từ chối</button>`
+                : ""
+            }
+          </span>
+        `,
+      };
+    },
+  });
+
+  onClick(list, "[data-accept-offer]", (button) => acceptOffer(Number(button.dataset.acceptOffer)));
+  onClick(list, "[data-decline-offer]", (button) => declineOffer(Number(button.dataset.declineOffer)));
+}
+
+export async function acceptOffer(id) {
+  await api(`/api/offers/${id}/accept`, { method: "POST", body: "{}" });
+  toast("Đã chấp nhận đề xuất và tạo lịch hẹn");
+  window.dispatchEvent(new CustomEvent("medbook:reload"));
+}
+
+export async function declineOffer(id) {
+  await api(`/api/offers/${id}/decline`, { method: "POST", body: "{}" });
+  toast("Đã từ chối đề xuất, giữ vị trí trong danh sách chờ");
+  window.dispatchEvent(new CustomEvent("medbook:reload"));
+}
